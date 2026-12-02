@@ -17,13 +17,20 @@ export function validateSecurity(s) {
 const LEGACY_TABLE = '7b4090214ba0b5940db64e2bbe31fdf7f240c3c71d4bed44c41d8ddb4627fef3';
 const DUAL_OTA_TABLE = '684a7f4f8021a542ac6ee5fa1f219f488f943950f74301708050db4f17e2742d';
 const LEGACY_VERSIONS = ['0.1.0','0.1.0-1','0.1.1','1.0.0'];
-const RELEASE_TABLES = Object.fromEntries([...LEGACY_VERSIONS.map(version=>[version,LEGACY_TABLE]),['1.0.1',DUAL_OTA_TABLE]]);
-const RECOGNIZED_VERSIONS = [...LEGACY_VERSIONS,'1.0.1'];
+const DUAL_OTA_VERSIONS = ['1.0.1','1.1.0'];
+const RECOGNIZED_VERSIONS = [...LEGACY_VERSIONS,...DUAL_OTA_VERSIONS];
+const RELEASE_TABLES = {'1.1.0':DUAL_OTA_TABLE};
+const OFFICIAL_FILES = [
+  {name:'bootloader_v1.1.0.bin',size:20992,sha256:'baf4b7050b29abd74e494c879e4b66e0f6bd55d666c9c923f869502a6e9a7da9'},
+  {name:'partition-table_v1.1.0.bin',size:3072,sha256:'684a7f4f8021a542ac6ee5fa1f219f488f943950f74301708050db4f17e2742d'},
+  {name:'ota_data_initial_v1.1.0.bin',size:8192,sha256:'7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f'},
+  {name:'dfb_slim_fw_v1.1.0.bin',size:843616,sha256:'daf971db7b3d6e26331933da77ad45584da1c67bdabae07ea6471b1b089c39bb'},
+];
 
 export async function validateLayout(bytes) {
   const tableHash=await sha256(bytes.subarray(0x8000,0x8c00));
   requireThat(tableHash===LEGACY_TABLE || tableHash===DUAL_OTA_TABLE,'Controller memory layout is outside the supported bench profiles.');
-  const versions=tableHash===LEGACY_TABLE?LEGACY_VERSIONS:['1.0.1'];
+  const versions=tableHash===LEGACY_TABLE?LEGACY_VERSIONS:DUAL_OTA_VERSIONS;
   const d=descriptor(bytes,0x10000);
   requireThat(d?.project==='dfb_slim_fw' && d.chip===9 && versions.includes(d.version),'Existing DFB Slim primary firmware is not recognized for this memory layout.');
   if(bytes.length>=0x190100) {
@@ -50,6 +57,7 @@ export async function validateFiles(manifest,files) {
   const d=descriptor(files[3].data);
   requireThat(d?.project==='dfb_slim_fw' && d.version===manifest.version && d.chip===9,'Firmware identity check failed.');
   requireThat(files[0].data[0]===0xe9 && files[0].data[12]===9,'Incorrect bootloader chip.');
+  requireThat(files.every((f,i)=>f.name===OFFICIAL_FILES[i].name && f.size===OFFICIAL_FILES[i].size && f.sha256===OFFICIAL_FILES[i].sha256),'Package does not match the official 1.1.0 firmware build.');
 }
 // No automatic retry after a failed write: retain the backup and require a new session.
 export async function program({device,manifest,files,saveBackup,stage}) {
