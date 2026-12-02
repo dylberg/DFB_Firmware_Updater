@@ -1,6 +1,6 @@
-import {program,validateFiles,sha256,requireThat} from './core.js?v=0.3';
+import {program,validateFiles,sha256,requireThat} from './core.js?v=0.4';
 import {SerialDevice} from './device.js';
-import {releases} from './releases.js?v=0.3';
+import {releases} from './releases.js?v=0.4';
 const $=id=>document.getElementById(id);
 const packages=new Map();
 let device=null,busy=false,backup=null,session=crypto.randomUUID(),writeStarted=false,logs=[],ready=false,installedVersion;
@@ -12,7 +12,7 @@ function controls(){
   $('update').disabled=busy||!device||!selected;
   $('disconnect').disabled=busy||!device;
   $('backup').disabled=busy||!backup;
-  $('target').disabled=busy||!ready;
+  $('target').disabled=true;
   $('update').textContent=selected?'Install '+selected.release.label:'Install firmware';
 }
 $('target').onchange=controls;
@@ -34,9 +34,9 @@ $('connect').onclick=async()=>{
   try{
     const port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
     session=crypto.randomUUID();writeStarted=false;logs=[];$('finish').hidden=true;$('confirmed').textContent='';$('confirm').disabled=false;$('progress').value=0;document.querySelectorAll('#steps li').forEach(x=>x.className='');
-    log('Browser updater 0.3; '+navigator.userAgent);status('Connecting to controller…');
+    log('Browser updater 0.4; '+navigator.userAgent);status('Connecting to controller…');
     device=new SerialDevice(port,log);await device.connect();
-    $('device').textContent='DFB Slim controller connected';$('identity').textContent='Controller '+await device.mac();$('dot').className='dot connected';status('Ready. Click Update to back up and program this controller.');
+    $('device').textContent='DFB Slim controller connected';$('identity').textContent='Controller '+await device.mac();$('dot').className='dot connected';status('Ready. Click Install 1.1.0 to back up and program this controller.');
   }catch(e){log(e.message);await closeDevice();status(e.name==='NotFoundError'?'No controller selected. Connect when ready.':'Connection failed: '+e.message+' Close other programming tools, power-cycle, and reconnect.',e.name!=='NotFoundError');}
   finally{busy=false;controls();}
 };
@@ -64,6 +64,7 @@ $('confirm').onclick=()=>{log('User confirmed version '+installedVersion+' in Pe
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue='';}});
 try{
   requireThat(window.isSecureContext && 'serial' in navigator,'Open this page in desktop Chrome or Edge using HTTPS or localhost.');
+  requireThat(releases.length===1 && releases[0].id==='1.1.0' && releases[0].version==='1.1.0','Only firmware 1.1.0 is supported by this updater.');
   async function fetchFile(path){const r=await fetch(path,{cache:'no-store'});requireThat(r.ok,'Unable to load '+path);return r;}
   await Promise.all(releases.map(async release=>{
     const {version,path}=release;
